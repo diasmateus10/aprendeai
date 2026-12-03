@@ -1,6 +1,6 @@
 # Daily check of the voice conversation in PRODUCTION (e2e-prod/, see playwright.prod.config.ts).
 # A robot learner signs in, talks to the AI through a simulated microphone and checks that it was heard and
-# answered by a voice. When it fails, GitHub e-mails whoever last changed this schedule, and the run keeps the
+# answered with a voice. When it fails, GitHub e-mails whoever last changed this schedule, and the run keeps the
 # report (screenshots, video, trace) as an artifact.
 #
 # Secrets (Settings → Secrets and variables → Actions): SMOKE_EMAIL and SMOKE_PASSWORD, the robot account.
