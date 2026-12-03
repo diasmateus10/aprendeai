@@ -1,11 +1,9 @@
-// Natural text-to-speech through Azure AI Speech (neural voices), used by every "listen" in the app.
-// The key stays on the server (AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in app/.env or the environment).
-
+// Natural text-to-speech through Azure AI Speech (neural voices), used by every "listen" in the app
+// The key stays on the server (AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in app/.env or the environment) and never reaches the client.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { clientIp } from "./chat.js";
-import { allow } from "./db.js";
-
+import { allow, userFromRequest } from "./db.js";
 /** Adults hear Ava (US) or Sonia (UK); the Kids mode hears a child's voice, Ana (US) or Maisie (UK). */
 const VOICES: Record<string, string> = {
   "adult:en-US": "en-US-AvaNeural",
@@ -14,18 +12,14 @@ const VOICES: Record<string, string> = {
   "kids:en-GB": "en-GB-MaisieNeural",
 };
 const MAX_CHARS = 600;
-
 // Per-person daily limit so a shared public link doesn't burn through the free 500k characters a month.
 // Cached replies (the same word or line again) are served by the CDN and don't reach this counter.
 const REQUESTS_PER_DAY = Number(process.env.TTS_REQUESTS_PER_DAY ?? 600);
-
 const XML: Record<string, string> = { "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" };
 const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (c) => XML[c]);
-
 export type VoiceKind = "adult" | "kids";
 export type Accent = "en-US" | "en-GB";
-
-/** Neural speech from Azure as MP3; null when Azure fails (the caller falls back to the device voice). */
+/** Neural speech from Azure as MP3; null when Azure fails (the caller falls back to the device voices). */
 export async function synthesize(
   text: string,
   { kind, accent, slow, key, region }: { kind: VoiceKind; accent: Accent; slow: boolean; key: string; region: string },
@@ -54,8 +48,12 @@ export async function synthesize(
   }
   return Buffer.from(await azure.arrayBuffer());
 }
-
-export async function handleTts(url: URL, ip: string, key: string, region: string, res: ServerResponse) {
+export async function handleTts(url: URL, userId: string | null, key: string, region: string, res: ServerResponse) {
+  if (!userId) {
+    res.statusCode = 401;
+    res.end();
+    return;
+  }
   const text = (url.searchParams.get("t") ?? "").replace(/[\u0000-\u001f]/g, " ").trim();
   const kind = url.searchParams.get("v") === "kids" ? "kids" : "adult";
   const accent = url.searchParams.get("a") === "en-GB" ? "en-GB" : "en-US";
@@ -65,12 +63,11 @@ export async function handleTts(url: URL, ip: string, key: string, region: strin
     res.end();
     return;
   }
-  if (!(await allow(ip, "tts", REQUESTS_PER_DAY))) {
+  if (!(await allow(`user:${userId}`, "tts", REQUESTS_PER_DAY))) {
     res.statusCode = 429;
     res.end();
     return;
   }
-
   try {
     const audio = await synthesize(text, { kind, accent, slow, key, region });
     if (!audio) {
@@ -88,18 +85,17 @@ export async function handleTts(url: URL, ip: string, key: string, region: strin
     res.end();
   }
 }
-
 /** Answers 503 when the key is missing, which tells the app to use the device voices instead. */
 export function ttsNotConfigured(res: ServerResponse) {
   res.statusCode = 503;
   res.end();
 }
-
 export function ttsApi(key: string | undefined, region: string | undefined): Plugin {
-  const middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+  const middleware = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith("/api/tts") || req.method !== "GET") return next();
     if (!key || !region) return ttsNotConfigured(res);
-    handleTts(new URL(req.url, "http://localhost"), clientIp(req), key, region, res);
+    const user = await userFromRequest(req);
+    handleTts(new URL(req.url, "http://localhost"), user?.id ?? null, key, region, res);
   };
   return {
     name: "aprendeai-tts-api",
