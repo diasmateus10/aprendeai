@@ -1,0 +1,40 @@
+# CI de pull request: build, tipos e testes em todo PR, reutilizando o release:check local.
+# O release:check já faz, em ordem e parando no primeiro erro: build e tipos (`npm run build`),
+# tipos dos testes, testes unitários e jornadas E2E contra o build final (E2E_PREVIEW=1).
+# Não precisa de secrets: os testes E2E simulam Supabase, IA, voz e microfone (ver playwright.config.ts).
+# O único workflow que existia até aqui era o voice-daily.yml (teste diário em produção, às 7h).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Build, tipos e testes (release:check)
+        run: npm run release:check
+      - name: Relatório das jornadas (em caso de falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-e2e
+          path: |
+            e2e-report
+            e2e-results
+          retention-days: 14
