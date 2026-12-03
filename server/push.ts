@@ -55,8 +55,25 @@ export async function handlePush(req: IncomingMessage, rawBody: string, res: Ser
     return;
   }
   const now = new Date().toISOString();
-  const user = body.action === "unsubscribe" ? null : await userFromRequest(req);
-  const owner = user ? { user_id: user.id } : {};
+  const user = await userFromRequest(req);
+    if (!user) {
+          res.statusCode = 401;
+          res.end();
+          return;
+    }
+    const endpoint = body.action === "subscribe" ? body.subscription.endpoint : body.endpoint;
+    const { data: existing } = await supabase
+      .from("push_subscriptions")
+      .select("user_id")
+      .eq("endpoint", endpoint)
+      .maybeSingle();
+    if (existing && existing.user_id !== user.id) {
+          res.statusCode = 404;
+          res.end();
+          return;
+    }
+  
+  const owner = { user_id: user.id };
   const { error } =
     body.action === "subscribe"
       ? await supabase.from("push_subscriptions").upsert({
