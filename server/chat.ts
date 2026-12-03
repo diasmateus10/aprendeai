@@ -186,8 +186,8 @@ export function readBody(req: IncomingMessage, maxChars = 200_000): Promise<stri
 /** Client address, behind Vercel's proxy when deployed. */
 export function clientIp(req: IncomingMessage): string {
   const fwd = req.headers["x-forwarded-for"];
-  const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",")[0]?.trim();
-  return first || req.socket.remoteAddress || "unknown";
+  const parts = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",").map((part) => part.trim()).filter(Boolean) ?? [];
+  return parts.at(-1) || req.socket.remoteAddress || "unknown";
 }
 
 // Daily limits per account (counted in Supabase). Free: FREE_CHATS_PER_DAY conversations.
