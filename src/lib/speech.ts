@@ -1,6 +1,7 @@
 // Text-to-speech (escuta) and speech recognition (fala) via the Web Speech API.
 
 import { CLIP_VOICES, clipKey } from "./clips";
+import { authHeaders } from "./account";
 
 let cachedVoice: SpeechSynthesisVoice | null = null;
 /** "en-US" or "en-GB", chosen by the learner; drives the TTS voice and speech recognition. */
@@ -210,7 +211,7 @@ async function fetchClip(text: string, slow: boolean): Promise<string | null> {
   if (hit) return hit;
   try {
     const params = new URLSearchParams({ t: text, v: voiceKind, a: accent, s: slow ? "1" : "0" });
-    const res = await fetch(`/api/tts?${params}`);
+    const res = await fetch(`/api/tts?${params}`, { headers: await authHeaders() });
     if (res.status === 503) serverTts = "off";
     if (!res.ok) return null;
     const url = URL.createObjectURL(await res.blob());

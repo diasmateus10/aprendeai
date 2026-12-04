@@ -54,6 +54,10 @@ export async function allow(ip: string, kind: string, limit: number): Promise<bo
     if (!error) return data as boolean;
     console.error("[db] use_quota failed; counting in memory:", error.message);
   }
+  if (!supabase && process.env.VERCEL_ENV === "production") {
+        console.error("[db] use_quota sem Supabase em produção; negando.");
+        return false;
+  }
   const key = `${day}|${kind}|${ip}`;
   if (memory.size > 30_000) memory.clear();
   const n = (memory.get(key) ?? 0) + 1;

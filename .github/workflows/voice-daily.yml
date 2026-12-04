@@ -27,7 +27,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # onnxruntime-node (via kokoro-js) tenta baixar binários CUDA no Linux e o download dá 404; a CI não precisa de GPU.
       - run: npm ci --no-audit --no-fund
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       - run: npx playwright install --with-deps chromium
       - name: Conversa por voz em produção
         run: npm run test:prod
