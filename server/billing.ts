@@ -159,7 +159,7 @@ export async function processWebhook(rawBody: string, signature: string | null):
     event = s.webhooks.constructEvent(rawBody, signature ?? "", secret);
   } catch (e) {
     console.error("[billing] bad webhook signature:", (e as Error).message);
-    await alertOps(`Assinatura de webhook do Stripe inválida: ${(e as Error).message}`);
+    await alertOps(`Assinatura de webhook do Stripe inválida: ${(e as Error).message}`, "stripe-webhook");
     return 400;
   }
   if (SUBSCRIPTION_EVENTS.has(event.type)) {

@@ -193,12 +193,9 @@ export function cronAuthorized(req: IncomingMessage): boolean {
   return !!secret && req.headers.authorization === `Bearer ${secret}`;
 }
 
-let unauthorizedCronCalls = 0;
-
 export async function handleCron(req: IncomingMessage, res: ServerResponse) {
   if (!cronAuthorized(req)) {
-    unauthorizedCronCalls++;
-    await alertOps(`Chamada de cron sem autorização (${unauthorizedCronCalls} nesta instância)`);
+    await alertOps("Chamada de cron sem autorização", "cron-unauthorized");
     res.statusCode = 401;
     res.end();
     return;
