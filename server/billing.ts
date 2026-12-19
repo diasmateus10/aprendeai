@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import Stripe from "stripe";
 import type { Plugin } from "vite";
 import { PLANS, TRIAL_DAYS, type PlanId } from "../src/data/plans.js";
+import { alertOps } from "./alert.js";
 import { readBody } from "./chat.js";
 import { db, userFromRequest } from "./db.js";
 import { scheduleTrialReminder } from "./jobs.js";
@@ -158,6 +159,7 @@ export async function processWebhook(rawBody: string, signature: string | null):
     event = s.webhooks.constructEvent(rawBody, signature ?? "", secret);
   } catch (e) {
     console.error("[billing] bad webhook signature:", (e as Error).message);
+    await alertOps(`Assinatura de webhook do Stripe inválida: ${(e as Error).message}`, "stripe-webhook");
     return 400;
   }
   if (SUBSCRIPTION_EVENTS.has(event.type)) {
