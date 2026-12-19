@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import webpush from "web-push";
 import type { Plugin } from "vite";
 import { VAPID_PUBLIC_KEY } from "../src/data/push.js";
+import { alertOps } from "./alert.js";
 import { db, userFromRequest } from "./db.js";
 import { readBody } from "./chat.js";
 
@@ -192,8 +193,12 @@ export function cronAuthorized(req: IncomingMessage): boolean {
   return !!secret && req.headers.authorization === `Bearer ${secret}`;
 }
 
+let unauthorizedCronCalls = 0;
+
 export async function handleCron(req: IncomingMessage, res: ServerResponse) {
   if (!cronAuthorized(req)) {
+    unauthorizedCronCalls++;
+    await alertOps(`Chamada de cron sem autorização (${unauthorizedCronCalls} nesta instância)`);
     res.statusCode = 401;
     res.end();
     return;

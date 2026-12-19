@@ -4,6 +4,7 @@
 import { createHmac } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { PREMIUM_STATUSES } from "../src/data/plans.js";
+import { alertOps } from "./alert.js";
 
 const URL = process.env.SUPABASE_URL || "https://akctjmradduksgxnpian.supabase.co";
 
@@ -53,6 +54,7 @@ export async function allow(ip: string, kind: string, limit: number): Promise<bo
     const { data, error } = await supabase.rpc("use_quota", { p_client: who, p_day: day, p_kind: kind, p_limit: limit });
     if (!error) return data as boolean;
     console.error("[db] use_quota failed; counting in memory:", error.message);
+    await alertOps(`use_quota falhou, limite contando em memória: ${error.message}`);
   }
   if (!supabase && process.env.VERCEL_ENV === "production") {
         console.error("[db] use_quota sem Supabase em produção; negando.");
